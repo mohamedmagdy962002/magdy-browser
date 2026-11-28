@@ -40,6 +40,9 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
     private let suggestionsTable = UITableView(frame: .zero, style: .plain)
     private var suggestions: [String] = []
     private var lastToolbarY: CGFloat = 0
+    private var chromeTopInset: CGFloat = 8
+    private var omniboxTopConstraint: NSLayoutConstraint?
+    private var contentTopConstraints: [NSLayoutConstraint] = []
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -70,6 +73,11 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         drainPendingIncomingDownloads()
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        updateChromeTopInset()
+    }
+
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.horizontalSizeClass != traitCollection.horizontalSizeClass {
@@ -82,6 +90,28 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         navigationController?.navigationBar.isTranslucent = false
         navigationController?.setNavigationBarHidden(!regular, animated: animated)
         navigationItem.leftBarButtonItem = regular ? navigationController?.splitViewController?.displayModeButtonItem : nil
+        view.setNeedsLayout()
+    }
+
+    private func updateChromeTopInset() {
+        let viewOrigin = view.convert(CGPoint.zero, to: nil).y
+        let safeTop = view.window?.safeAreaInsets.top ?? view.safeAreaInsets.top
+        let navigationBarBottom: CGFloat
+        if let navigationController, !navigationController.isNavigationBarHidden {
+            navigationBarBottom = navigationController.navigationBar.convert(
+                CGPoint(x: 0, y: navigationController.navigationBar.bounds.height),
+                to: nil
+            ).y
+        } else {
+            navigationBarBottom = 0
+        }
+        let inset = max(8, max(safeTop, navigationBarBottom) + 8 - viewOrigin)
+        guard abs(chromeTopInset - inset) > 0.5 else { return }
+        chromeTopInset = inset
+        omniboxTopConstraint?.constant = inset
+        for constraint in contentTopConstraints {
+            constraint.constant = inset
+        }
     }
 
     deinit {
@@ -273,14 +303,16 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         // "Search Bar Position" setting (omnibox top = default, bottom = Aloha).
         let top = UserDefaults.standard.bool(forKey: UserDefaultsKey.omniboxBottomKey) == false
         let omniboxTop = omnibox.topAnchor.constraint(
-            equalTo: view.safeAreaLayoutGuide.topAnchor,
-            constant: 8
+            equalTo: view.topAnchor,
+            constant: chromeTopInset
         )
+        omniboxTopConstraint = omniboxTop
         let omniboxBottom = omnibox.bottomAnchor.constraint(equalTo: toolbarChrome.topAnchor, constant: -12)
         let progressTop = progressBar.topAnchor.constraint(equalTo: omnibox.bottomAnchor)
-        let progressTopAlt = progressBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        let progressTopAlt = progressBar.topAnchor.constraint(equalTo: view.topAnchor, constant: chromeTopInset)
         let webTop = webContainer.topAnchor.constraint(equalTo: omnibox.bottomAnchor, constant: 2)
-        let webTopAlt = webContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        let webTopAlt = webContainer.topAnchor.constraint(equalTo: view.topAnchor, constant: chromeTopInset)
+        contentTopConstraints = [progressTopAlt, webTopAlt]
         let webBottom = webContainer.bottomAnchor.constraint(equalTo: toolbarChrome.topAnchor, constant: -12)
         let webBottomAlt = webContainer.bottomAnchor.constraint(equalTo: omnibox.topAnchor, constant: -2)
         let suggestionsTop = suggestionsTable.topAnchor.constraint(equalTo: omnibox.bottomAnchor, constant: 8)
@@ -305,7 +337,7 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
             reloadButton.centerYAnchor.constraint(equalTo: omnibox.contentView.centerYAnchor),
             reloadButton.heightAnchor.constraint(equalToConstant: Theme.minimumTarget),
 
-            omnibox.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            omnibox.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor, constant: 8),
             omnibox.bottomAnchor.constraint(lessThanOrEqualTo: toolbarChrome.topAnchor, constant: -12),
 
             progressBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
