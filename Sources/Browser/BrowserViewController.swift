@@ -70,17 +70,20 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        updateChromeTopInset()
+        view.layoutIfNeeded()
         drainPendingIncomingDownloads()
     }
 
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        updateChromeTopInset()
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        updateChromeTopInset()
+    override func viewWillTransition(
+        to size: CGSize,
+        with coordinator: UIViewControllerTransitionCoordinator
+    ) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.updateChromeTopInset()
+            self?.view.layoutIfNeeded()
+        }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -117,7 +120,6 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         for constraint in contentTopConstraints {
             constraint.constant = inset
         }
-        view.setNeedsLayout()
     }
 
     deinit {
