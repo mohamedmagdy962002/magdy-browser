@@ -43,7 +43,6 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        edgesForExtendedLayout = []
         extendedLayoutIncludesOpaqueBars = false
         navigationController?.navigationBar.isTranslucent = false
         view.accessibilityIdentifier = "browser-screen"
