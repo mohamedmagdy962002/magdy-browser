@@ -2,7 +2,7 @@ import UIKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
+    weak var window: UIWindow?
     private var lockCover: UIView?
     private var pendingIntents: [PendingIntent] = []
     private var isDispatchingIntent = false
@@ -22,33 +22,29 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Theme.applyGlobalAppearance()
         ContentBlocker.shared.load()
 
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.backgroundColor = Theme.canvas
-        let root = RootViewController()
-        root.prepareForLaunch()
-        window.rootViewController = root
-        self.window = window
-        window.makeKeyAndVisible()
-
         NotificationCenter.default.addObserver(
             self, selector: #selector(lockRequested), name: .magdyLockRequested, object: nil
         )
-
-        if AppLock.isEnabled {
-            lockApp()
-        }
         return true
     }
 
-    func applicationWillResignActive(_ application: UIApplication) {
+    func attachWindow(_ window: UIWindow) {
+        self.window = window
+        if AppLock.isEnabled {
+            lockApp()
+        }
+    }
+
+    func sceneWillResignActive() {
         if AppLock.isEnabled {
             showLockCover()
         }
     }
 
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        guard AppLock.isEnabled else { return }
-        lockApp()
+    func sceneWillEnterForeground() {
+        if AppLock.isEnabled {
+            lockApp()
+        }
     }
 
     @objc private func lockRequested() {
@@ -127,6 +123,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         open url: URL,
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
+        handleOpenURL(url, sourceApplication: options[.sourceApplication] as? String)
+    }
+
+    func handleOpenURL(_ url: URL, sourceApplication: String?) -> Bool {
         let host = url.host?.lowercased()
         guard url.scheme?.lowercased() == "magdy", host == "open" || host == "download" else { return false }
 
@@ -136,8 +136,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         if host == "open", target == nil, search == nil {
             return true
         }
-        if let source = options[.sourceApplication] as? String,
-           source != "com.magdy.browser.share", source != "com.magdy.browser.action" {
+        if let sourceApplication,
+           sourceApplication != "com.magdy.browser.share", sourceApplication != "com.magdy.browser.action" {
             return false
         }
         let webDestination = target.flatMap(URL.webURL(from:))
