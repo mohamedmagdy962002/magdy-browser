@@ -104,6 +104,8 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
     private func updateChromeTopInset() {
         let viewOrigin = view.convert(CGPoint.zero, to: nil).y
         let safeTop = view.window?.safeAreaInsets.top ?? view.safeAreaInsets.top
+        let statusBarBottom = view.window?.windowScene?.statusBarManager?.statusBarFrame.maxY ?? 0
+        let chromeTop = max(safeTop, statusBarBottom)
         let navigationBarBottom: CGFloat
         if let navigationController, !navigationController.isNavigationBarHidden {
             navigationBarBottom = navigationController.navigationBar.convert(
@@ -113,7 +115,7 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         } else {
             navigationBarBottom = 0
         }
-        let inset = max(8, max(safeTop, navigationBarBottom) + 8 - viewOrigin)
+        let inset = max(8, max(chromeTop, navigationBarBottom) + 8 - viewOrigin)
         guard abs(chromeTopInset - inset) > 0.5 else { return }
         chromeTopInset = inset
         omniboxTopConstraint?.constant = inset
