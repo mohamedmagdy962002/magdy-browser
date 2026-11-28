@@ -78,6 +78,11 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         updateChromeTopInset()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateChromeTopInset()
+    }
+
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.horizontalSizeClass != traitCollection.horizontalSizeClass {
@@ -112,6 +117,7 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         for constraint in contentTopConstraints {
             constraint.constant = inset
         }
+        view.setNeedsLayout()
     }
 
     deinit {
