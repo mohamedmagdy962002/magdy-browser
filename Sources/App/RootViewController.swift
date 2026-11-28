@@ -108,7 +108,7 @@ final class RootViewController: UIViewController {
         NSLayoutConstraint.activate([
             container.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             container.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            container.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            container.view.topAnchor.constraint(equalTo: view.topAnchor),
             container.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         coordinator.activate(container)
