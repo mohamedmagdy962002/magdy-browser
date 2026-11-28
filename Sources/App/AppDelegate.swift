@@ -47,6 +47,17 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         }
     }
 
+    func sceneDidBecomeActive() {
+        guard let window else { return }
+        guard let root = window.rootViewController else {
+            removeLockCover()
+            return
+        }
+        if !AppLock.isLockPresented(for: root) {
+            removeLockCover()
+        }
+    }
+
     @objc private func lockRequested() {
         lockApp()
     }

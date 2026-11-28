@@ -35,6 +35,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         (UIApplication.shared.delegate as? AppDelegate)?.sceneWillEnterForeground()
     }
 
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        (UIApplication.shared.delegate as? AppDelegate)?.sceneDidBecomeActive()
+    }
+
     func scene(_ scene: UIScene, openURLContexts: Set<UIOpenURLContext>) {
         guard let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
         for context in openURLContexts {

@@ -15,6 +15,7 @@ final class ScreenshotTests: XCTestCase {
         app.launchEnvironment["MAGDY_LIBRARY_UI_SEED"] = "1"
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        waitUntilHittable(app.textFields["address-field"], timeout: 20)
         snap("00-launch")
     }
 
