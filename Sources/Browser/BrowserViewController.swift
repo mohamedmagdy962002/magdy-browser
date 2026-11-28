@@ -105,7 +105,9 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         let viewOrigin = view.convert(CGPoint.zero, to: nil).y
         let safeTop = view.window?.safeAreaInsets.top ?? view.safeAreaInsets.top
         let statusBarBottom = view.window?.windowScene?.statusBarManager?.statusBarFrame.maxY ?? 0
-        let chromeTop = max(safeTop, statusBarBottom)
+        let rootSafeTop = view.window?.rootViewController?.view.safeAreaInsets.top ?? 0
+        let navigationSafeTop = navigationController?.view.safeAreaInsets.top ?? 0
+        let chromeTop = max(safeTop, max(statusBarBottom, max(rootSafeTop, navigationSafeTop)))
         let navigationBarBottom: CGFloat
         if let navigationController, !navigationController.isNavigationBarHidden {
             navigationBarBottom = navigationController.navigationBar.convert(
