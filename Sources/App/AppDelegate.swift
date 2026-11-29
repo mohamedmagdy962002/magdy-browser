@@ -216,6 +216,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         UserDefaults.standard.set(false, forKey: "magdy.memorySaver")
         UserDefaults.standard.set("light", forKey: "magdy.theme")
         UserDefaults.standard.set("en", forKey: UserDefaultsKey.language)
+        if ProcessInfo.processInfo.environment["MAGDY_UI_TEST_OMNIBOX_BOTTOM"] == "1" {
+            UserDefaults.standard.set(true, forKey: UserDefaultsKey.omniboxBottomKey)
+        }
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         for name in ["current-wallpaper.png", "current-wallpaper.jpg"] {
             try? FileManager.default.removeItem(at: documents.appendingPathComponent(name))

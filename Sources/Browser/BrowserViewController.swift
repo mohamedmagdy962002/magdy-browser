@@ -11,7 +11,8 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
     private var webViewConstraints: [NSLayoutConstraint] = []
     private var videoPresentationID = UUID()
 
-    private let omnibox = Theme.liquidGlassView(corner: 26)
+    private let omnibox = UIView()
+    private let omniboxGlass = Theme.liquidGlassView(corner: 26)
     private let webContainer = UIView()
     private let addressField = UITextField()
     private let reloadButton = UIButton(type: .system)
@@ -72,6 +73,9 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         super.viewDidAppear(animated)
         updateChromeTopInset()
         view.layoutIfNeeded()
+        if ProcessInfo.processInfo.environment["MAGDY_UI_TEST"] == "1" {
+            print("CHROME view=\(view.frame) origin=\(view.convert(CGPoint.zero, to: nil)) windowSafe=\(view.window?.safeAreaInsets.top ?? -1) rootSafe=\(view.window?.rootViewController?.view.safeAreaInsets.top ?? -1) navSafe=\(navigationController?.view.safeAreaInsets.top ?? -1) status=\(view.window?.windowScene?.statusBarManager?.statusBarFrame.maxY ?? -1) inset=\(chromeTopInset) omnibox=\(omnibox.frame) omniboxGlobal=\(omnibox.convert(CGPoint.zero, to: nil)) address=\(addressField.frame) topActive=\(topConstraints.first?.isActive == true) bottomActive=\(bottomConstraints.first?.isActive == true)")
+        }
         drainPendingIncomingDownloads()
     }
 
@@ -221,8 +225,8 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
 
         toolbar.axis = .horizontal
         toolbar.alignment = .center
-        toolbar.distribution = .equalSpacing
-        toolbar.spacing = 8
+        toolbar.distribution = .fillEqually
+        toolbar.spacing = 4
         toolbar.translatesAutoresizingMaskIntoConstraints = false
 
         backButton.setImage(UIImage(systemName: "chevron.left"), for: .normal)
@@ -270,16 +274,22 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         }
 
         omnibox.isAccessibilityElement = false
+        omnibox.accessibilityIdentifier = "browser-omnibox"
         omnibox.accessibilityElementsHidden = false
         omnibox.translatesAutoresizingMaskIntoConstraints = false
+        omniboxGlass.translatesAutoresizingMaskIntoConstraints = false
+        omniboxGlass.isAccessibilityElement = false
+        omniboxGlass.accessibilityElementsHidden = true
+        omnibox.addSubview(omniboxGlass)
 
         let toolbarChrome = Theme.liquidGlassView(corner: 26)
+        toolbarChrome.accessibilityIdentifier = "browser-dock"
         toolbarChrome.translatesAutoresizingMaskIntoConstraints = false
 
         view.addSubview(webContainer)
         view.addSubview(omnibox)
-        omnibox.contentView.addSubview(addressField)
-        omnibox.contentView.addSubview(reloadButton)
+        view.addSubview(addressField)
+        view.addSubview(reloadButton)
         view.addSubview(progressBar)
         view.addSubview(toolbarChrome)
         toolbarChrome.contentView.addSubview(toolbar)
@@ -319,7 +329,10 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
             constant: chromeTopInset
         )
         omniboxTopConstraint = omniboxTop
-        let omniboxBottom = omnibox.bottomAnchor.constraint(equalTo: toolbarChrome.topAnchor, constant: -12)
+        let omniboxBottom = omnibox.bottomAnchor.constraint(
+            equalTo: view.safeAreaLayoutGuide.bottomAnchor,
+            constant: -80
+        )
         let progressTop = progressBar.topAnchor.constraint(equalTo: omnibox.bottomAnchor)
         let progressTopAlt = progressBar.topAnchor.constraint(equalTo: view.topAnchor, constant: chromeTopInset)
         let webTop = webContainer.topAnchor.constraint(equalTo: omnibox.bottomAnchor, constant: 2)
@@ -341,12 +354,17 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
             omnibox.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
             omnibox.heightAnchor.constraint(equalToConstant: Theme.omniboxHeight),
 
-            addressField.leadingAnchor.constraint(equalTo: omnibox.contentView.leadingAnchor, constant: 16),
+            omniboxGlass.leadingAnchor.constraint(equalTo: omnibox.leadingAnchor),
+            omniboxGlass.trailingAnchor.constraint(equalTo: omnibox.trailingAnchor),
+            omniboxGlass.topAnchor.constraint(equalTo: omnibox.topAnchor),
+            omniboxGlass.bottomAnchor.constraint(equalTo: omnibox.bottomAnchor),
+
+            addressField.leadingAnchor.constraint(equalTo: omnibox.leadingAnchor, constant: 16),
             addressField.trailingAnchor.constraint(equalTo: reloadButton.leadingAnchor, constant: -4),
-            addressField.centerYAnchor.constraint(equalTo: omnibox.contentView.centerYAnchor),
+            addressField.centerYAnchor.constraint(equalTo: omnibox.centerYAnchor),
             addressField.heightAnchor.constraint(equalToConstant: Theme.minimumTarget),
-            reloadButton.trailingAnchor.constraint(equalTo: omnibox.contentView.trailingAnchor, constant: -4),
-            reloadButton.centerYAnchor.constraint(equalTo: omnibox.contentView.centerYAnchor),
+            reloadButton.trailingAnchor.constraint(equalTo: omnibox.trailingAnchor, constant: -4),
+            reloadButton.centerYAnchor.constraint(equalTo: omnibox.centerYAnchor),
             reloadButton.heightAnchor.constraint(equalToConstant: Theme.minimumTarget),
 
             omnibox.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor, constant: 8),
@@ -936,8 +954,8 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
         webContainer.addSubview(tab.webView)
         NSLayoutConstraint.activate(webViewConstraints)
         webContainer.bringSubviewToFront(startDashboard.view)
-        omnibox.contentView.bringSubviewToFront(addressField)
-        omnibox.contentView.bringSubviewToFront(reloadButton)
+        view.bringSubviewToFront(addressField)
+        view.bringSubviewToFront(reloadButton)
         view.bringSubviewToFront(progressBar)
 
         // Apply global page styles to an already-loaded tab (they are per-webView
@@ -1089,6 +1107,9 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate {
             onActivate: { [weak self] tab in self?.activate(tab) },
             onNewTab: { [weak self] in
                 self?.openNewTab(privateMode: UserDefaultsKey.bool(UserDefaultsKey.defaultPrivate, default: false))
+            },
+            onNewPrivateTab: { [weak self] in
+                self?.openNewTab(privateMode: true)
             },
             onReopen: { [weak self] closed in self?.closedTabs.append(closed) },
             onClosed: { [weak self] tab in

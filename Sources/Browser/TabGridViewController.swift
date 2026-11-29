@@ -15,6 +15,7 @@ final class TabGridViewController: UICollectionViewController {
     weak var activeTab: BrowserTab?
     private let onActivate: (BrowserTab) -> Void
     private let onNewTab: () -> Void
+    private let onNewPrivateTab: () -> Void
     private let onReopen: (ClosedTab) -> Void
     /// Called for every tab closed from the grid, so the browser can recover
     /// its active tab when the visible one is closed here.
@@ -22,10 +23,19 @@ final class TabGridViewController: UICollectionViewController {
     private var searchController: UISearchController!
     /// Nil = all tabs; non-nil = filtered by the grid search field.
     private var filteredTabs: [BrowserTab]?
-    private var sourceTabs: [BrowserTab] { filteredTabs ?? store.tabs }
+    private var showsPrivateOnly = false
+    private let emptyLabel = UILabel()
+    private var sourceTabs: [BrowserTab] {
+        let tabs = showsPrivateOnly ? store.tabs.filter { $0.isPrivate } : store.tabs
+        guard let filteredTabs else { return tabs }
+        return filteredTabs.filter { tab in tabs.contains { $0 === tab } }
+    }
 
     /// Normal tabs first, private tabs in their own section below.
     private var sections: [(title: String, tabs: [BrowserTab])] {
+        if showsPrivateOnly {
+            return [("Private Tabs", sourceTabs)]
+        }
         var result: [(String, [BrowserTab])] = []
         let normal = sourceTabs.filter { !$0.isPrivate }
         let privateTabs = sourceTabs.filter { $0.isPrivate }
@@ -43,6 +53,7 @@ final class TabGridViewController: UICollectionViewController {
         activeTab: BrowserTab?,
         onActivate: @escaping (BrowserTab) -> Void,
         onNewTab: @escaping () -> Void,
+        onNewPrivateTab: @escaping () -> Void,
         onReopen: @escaping (ClosedTab) -> Void,
         onClosed: @escaping (BrowserTab) -> Void
     ) {
@@ -50,6 +61,7 @@ final class TabGridViewController: UICollectionViewController {
         self.activeTab = activeTab
         self.onActivate = onActivate
         self.onNewTab = onNewTab
+        self.onNewPrivateTab = onNewPrivateTab
         self.onReopen = onReopen
         self.onClosed = onClosed
         let layout = UICollectionViewFlowLayout()
@@ -70,14 +82,32 @@ final class TabGridViewController: UICollectionViewController {
         collectionView.alwaysBounceVertical = true
         collectionView.register(TabCardCell.self, forCellWithReuseIdentifier: "cell")
         collectionView.register(TabSectionHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "header")
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
+        let newTabButton = UIBarButtonItem(
             image: UIImage(systemName: "plus"), style: .plain, target: self, action: #selector(newTabTapped)
         )
-        navigationItem.rightBarButtonItem?.accessibilityIdentifier = "new-tab"
+        newTabButton.accessibilityIdentifier = "new-tab"
+        let newPrivateTabButton = UIBarButtonItem(
+            image: UIImage(systemName: "eye.slash"), style: .plain, target: self, action: #selector(newPrivateTabTapped)
+        )
+        newPrivateTabButton.accessibilityIdentifier = "new-private-tab"
+        newPrivateTabButton.accessibilityLabel = "New Private Tab"
+        navigationItem.rightBarButtonItems = [newPrivateTabButton, newTabButton]
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             title: "Done", style: .done, target: self, action: #selector(doneTapped)
         )
         navigationItem.leftBarButtonItem?.accessibilityIdentifier = "tab-grid-done"
+
+        let filter = UISegmentedControl(items: ["All", "Private"])
+        filter.selectedSegmentIndex = 0
+        filter.accessibilityIdentifier = "tab-filter"
+        filter.addTarget(self, action: #selector(tabFilterChanged(_:)), for: .valueChanged)
+        navigationItem.titleView = filter
+
+        emptyLabel.text = "No tabs"
+        emptyLabel.font = Theme.body(15, weight: .medium)
+        emptyLabel.textColor = Theme.textSecondary
+        emptyLabel.textAlignment = .center
+        updateEmptyState()
         // Grid search: filters cards by page title or URL.
         searchController = UISearchController(searchResultsController: nil)
         searchController.searchResultsUpdater = self
@@ -104,6 +134,26 @@ final class TabGridViewController: UICollectionViewController {
     @objc private func newTabTapped() {
         onNewTab()
         dismiss(animated: true)
+    }
+
+    @objc private func newPrivateTabTapped() {
+        onNewPrivateTab()
+        dismiss(animated: true)
+    }
+
+    @objc private func tabFilterChanged(_ sender: UISegmentedControl) {
+        showsPrivateOnly = sender.selectedSegmentIndex == 1
+        reloadTabs()
+    }
+
+    private func reloadTabs() {
+        emptyLabel.text = showsPrivateOnly ? "No private tabs" : "No tabs"
+        collectionView.reloadData()
+        updateEmptyState()
+    }
+
+    private func updateEmptyState() {
+        collectionView.backgroundView = sourceTabs.isEmpty ? emptyLabel : nil
     }
 
     @objc private func doneTapped() {
@@ -176,7 +226,7 @@ final class TabGridViewController: UICollectionViewController {
         store.close(tab)
         onClosed(tab)
         filteredTabs = filteredTabs?.filter { $0 !== tab }
-        collectionView.reloadData()
+        reloadTabs()
     }
 
     override func collectionView(
@@ -202,7 +252,7 @@ final class TabGridViewController: UICollectionViewController {
                         self.onClosed(active)
                     }
                     self.filteredTabs = nil
-                    collectionView.reloadData()
+                    self.reloadTabs()
                 }
             ])
         })
@@ -216,7 +266,7 @@ extension TabGridViewController: UISearchResultsUpdating {
             tab.title.lowercased().contains(text)
                 || tab.displayURL?.absoluteString.lowercased().contains(text) == true
         }
-        collectionView.reloadData()
+        reloadTabs()
     }
 }
 

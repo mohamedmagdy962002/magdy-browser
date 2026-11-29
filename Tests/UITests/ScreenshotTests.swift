@@ -77,6 +77,12 @@ final class ScreenshotTests: XCTestCase {
         let browserTabs = app.buttons["browser-tabs"]
         waitUntilHittable(browserTabs)
         XCTAssertLessThan(browserTabs.frame.maxY, app.tabBars.firstMatch.frame.minY)
+        let dockButtons = ["browser-back", "browser-forward", "browser-tabs", "browser-new-tab", "browser-menu"]
+            .map { app.buttons[$0] }
+        for button in dockButtons.dropFirst() {
+            XCTAssertEqual(button.frame.minY, dockButtons[0].frame.minY, accuracy: 1)
+            XCTAssertEqual(button.frame.height, dockButtons[0].frame.height, accuracy: 1)
+        }
         XCTAssertTrue(app.staticTexts["start-title"].waitForExistence(timeout: 10))
         snap("01-start")
 
@@ -104,6 +110,43 @@ final class ScreenshotTests: XCTestCase {
         waitUntilHittable(suggestions, timeout: 20)
         XCTAssertGreaterThan(suggestions.cells.count, 0)
         snap("04-suggestions")
+    }
+
+    func testPrivateTabsAreAccessibleFromGrid() {
+        waitUntilHittable(app.buttons["browser-tabs"])
+        app.buttons["browser-tabs"].tap()
+        waitUntilHittable(app.buttons["tab-grid-done"])
+        let filter = app.segmentedControls["tab-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.buttons["Private"].tap()
+        XCTAssertTrue(app.staticTexts["No private tabs"].waitForExistence(timeout: 5))
+        app.buttons["new-private-tab"].tap()
+        waitUntilHittable(app.textFields["address-field"])
+
+        app.buttons["browser-tabs"].tap()
+        waitUntilHittable(app.buttons["tab-grid-done"])
+        app.segmentedControls["tab-filter"].buttons["Private"].tap()
+        let closeButtons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "tab-close-"))
+        XCTAssertEqual(closeButtons.count, 1)
+        XCTAssertTrue(app.staticTexts["Private Tabs"].exists)
+        snap("06-private-tabs")
+        app.buttons["tab-grid-done"].tap()
+    }
+
+    func testBottomAddressBarAndSingleLineDock() {
+        app.terminate()
+        app.launchEnvironment["MAGDY_UI_TEST_OMNIBOX_BOTTOM"] = "1"
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        let addressField = app.textFields["address-field"]
+        waitUntilHittable(addressField)
+        let dockButtons = ["browser-back", "browser-forward", "browser-tabs", "browser-new-tab", "browser-menu"]
+            .map { app.buttons[$0] }
+        for button in dockButtons.dropFirst() {
+            XCTAssertEqual(button.frame.minY, dockButtons[0].frame.minY, accuracy: 1)
+        }
+        XCTAssertLessThan(addressField.frame.maxY, dockButtons[0].frame.minY - 4)
+        snap("07-bottom-address-bar")
     }
 
     func testTabLifecycleAndPrivateSuggestions() {
